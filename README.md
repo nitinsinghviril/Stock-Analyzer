@@ -54,7 +54,9 @@ Backend environment variables:
 | Variable | Default | Notes |
 |----------|---------|-------|
 | `ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated CORS origins |
-| `CACHE_TTL_SECONDS` | `300` | How long market data is cached in memory |
+| `CACHE_TTL_SECONDS` | `300` | How long price history is cached in memory |
+| `INFO_TTL_SECONDS` | `21600` | How long company numbers and news are cached |
+| `FAILURE_TTL_SECONDS` | `60` | How long an empty or failed lookup is kept before retrying |
 
 Frontend: set `VITE_API_URL` to the backend origin for production builds.
 
@@ -71,3 +73,6 @@ Frontend: set `VITE_API_URL` to the backend origin for production builds.
 - Peer groups come from a small hand-maintained map in
   `backend/services/competitor_service.py`. Industries not in the map show no peers.
 - Cache is in memory, so each backend instance keeps its own copy.
+- Yahoo rate-limits shared cloud servers. The backend retries, and when the full
+  company profile is refused it fills market cap, P/E and the 52-week range from
+  other Yahoo endpoints. Sector, ROE and similar fields can still be blank then.

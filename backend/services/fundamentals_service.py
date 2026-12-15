@@ -7,8 +7,22 @@ def _round(value, digits: int = 2):
     return round(float(value), digits) if isinstance(value, (int, float)) else None
 
 
-def fundamentals(ticker: str) -> dict:
+def _week52(history, column: str, pick):
+    """52-week high or low from daily price history, when Yahoo's profile lacks it."""
+    if history is None or history.empty or column not in history:
+        return None
+    values = history[column].dropna().tail(252)
+    return pick(values) if not values.empty else None
+
+
+def fundamentals(ticker: str, history=None) -> dict:
     info = get_info(ticker)
+    week52_high = info.get("fiftyTwoWeekHigh")
+    if week52_high is None:
+        week52_high = _week52(history, "High", lambda v: v.max())
+    week52_low = info.get("fiftyTwoWeekLow")
+    if week52_low is None:
+        week52_low = _week52(history, "Low", lambda v: v.min())
     debt_to_equity = info.get("debtToEquity")
     return {
         "name": info.get("longName") or info.get("shortName"),
@@ -26,6 +40,6 @@ def fundamentals(ticker: str) -> dict:
         "revenue_growth_pct": _round(info.get("revenueGrowth", 0) * 100) if info.get("revenueGrowth") is not None else None,
         "earnings_growth_pct": _round(info.get("earningsGrowth", 0) * 100) if info.get("earningsGrowth") is not None else None,
         "dividend_yield_pct": _round(info.get("dividendYield")),
-        "week52_high": _round(info.get("fiftyTwoWeekHigh")),
-        "week52_low": _round(info.get("fiftyTwoWeekLow")),
+        "week52_high": _round(week52_high),
+        "week52_low": _round(week52_low),
     }

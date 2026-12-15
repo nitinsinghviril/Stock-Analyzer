@@ -8,7 +8,13 @@ from services import analysis_service
 from services.competitor_service import competitors
 from services.fundamentals_service import fundamentals
 from services.news_service import latest_news
-from services.stock_service import InvalidTicker, clear_cache, get_history, normalise_ticker
+from services.stock_service import (
+    InvalidTicker,
+    MarketDataBusy,
+    clear_cache,
+    get_history,
+    normalise_ticker,
+)
 
 ALLOWED_PERIODS = {"1mo", "3mo", "6mo", "1y", "2y", "5y"}
 ALLOWED_INTERVALS = {"1d", "1wk", "1mo"}
@@ -47,7 +53,11 @@ def _history(ticker: str, period: str, interval: str = "1d"):
         raise HTTPException(status_code=400, detail=f"interval must be one of {sorted(ALLOWED_INTERVALS)}")
     # yfinance can return a trailing row with no close yet; drop it so the
     # latest price and every indicator use real values.
-    history = get_history(ticker, period, interval).dropna(subset=["Close"])
+    try:
+        history = get_history(ticker, period, interval)
+    except MarketDataBusy as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    history = history.dropna(subset=["Close"])
     if history.empty:
         raise HTTPException(status_code=404, detail=f"No market data for {ticker}")
     return history
@@ -65,7 +75,7 @@ def analyze(raw_ticker: str):
     return json_safe({
         "ticker": ticker,
         "technical": analysis_service.technical_summary(history["Close"]),
-        "fundamentals": fundamentals(ticker),
+        "fundamentals": fundamentals(ticker, history),
         "news": latest_news(ticker),
     })
 
